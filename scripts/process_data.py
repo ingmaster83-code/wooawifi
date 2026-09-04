@@ -2,14 +2,13 @@
 """
 process_data.py - 원본 와이파이 데이터를 Jekyll 페이지 생성용 JSON으로 가공 (시도별 분할)
 
-입력: _rawdata/wifi_raw.json (fetch_wifi.py로 생성, 약 69,230건)
+입력: _rawdata/wifi_raw.json (fetch_wifi.py로 생성, 약 94,164건 — API 실시간 기준)
 출력: _rawdata/wifi_{도}.json x17 (시도별 분할)
       search_index.json (검색 + 내 주변 찾기용, 루트) — 이름/지역/좌표 포함
 
-⚠️ 실행 전 필수: `python scripts/fetch_wifi.py --probe`로 실제 API 응답 필드명을 확인하고
-아래 FIELD_MAP을 실제 필드명에 맞게 수정할 것. 이 초안은 문서에 적힌 설명("설치장소명,
-상세위치, 소재지 주소, 서비스 제공사명, 와이파이 SSID, 설치 시도·시군구, 위·경도, 기준일자")
-기반 추정치라 실제 응답과 다를 수 있음.
+2026-09-04 실제 API 응답으로 필드명 확정(fetch_wifi.py --probe 결과):
+INSTL_PLC_NM(장소명)/LCTN_ROAD_NM_ADDR(도로명주소)/INSTL_CTPV_NM(시도)/INSTL_SGG_NM(시군구)/
+SRVC_PROV_NM(제공사)/WIFI_SSID(SSID)/WGS84_LAT/WGS84_LOT(경도, LNG 아님 주의)/DAT_CRTR_YMD(기준일)
 
 사용법:
   python scripts/process_data.py [--limit N]
@@ -25,17 +24,18 @@ RAW = ROOT / "_rawdata" / "wifi_raw.json"
 RAWDATA_DIR = ROOT / "_rawdata"
 SEARCH_INDEX_OUT = ROOT / "search_index.json"
 
-# ⚠️ fetch_wifi.py --probe 결과 보고 실제 키로 교체할 것 (여러 후보를 순서대로 시도)
 FIELD_MAP = {
-    "placeName": ["instlPlace", "fbdMno", "posName", "placeNm", "instlPlaceNm", "svcNm"],
-    "addr": ["rdnmadr", "lnmadr", "adres", "roadAddr", "lotAddr", "lctnAddr"],
-    "sido": ["ctpvNm", "sidoNm", "ctprvnNm"],
-    "sigungu": ["sggNm", "sigunguNm"],
-    "provider": ["cmpnyNm", "svcCoNm", "operCmpnyNm", "providerNm"],
-    "ssid": ["ssid", "wifiSsid"],
-    "lat": ["latitude", "lat", "yCrdnt"],
-    "lng": ["longitude", "lng", "lot", "xCrdnt"],
-    "refDate": ["referenceDate", "baseYmd", "crtrYmd"],
+    "placeName": ["INSTL_PLC_NM"],
+    "placeDetail": ["INSTL_PLC_DTL"],
+    "addr": ["LCTN_ROAD_NM_ADDR", "LCTN_LOTNO_ADDR"],
+    "sido": ["INSTL_CTPV_NM"],
+    "sigungu": ["INSTL_SGG_NM"],
+    "provider": ["SRVC_PROV_NM"],
+    "facilityType": ["INSTL_FCLT_SE_NM"],
+    "ssid": ["WIFI_SSID"],
+    "lat": ["WGS84_LAT"],
+    "lng": ["WGS84_LOT"],
+    "refDate": ["DAT_CRTR_YMD"],
 }
 
 
@@ -84,6 +84,10 @@ DO_MAP = {
 
 def guess_sido(raw: str, sggu: str):
     text = (raw or "").strip()
+    sggu = (sggu or "").strip()
+    # 전남+광주 통합특별시 — 시군구가 "구"로 끝나면 광주, 아니면 전남 (wooapay에서 확립된 판별 규칙)
+    if text == "전남광주통합특별시":
+        return "광주" if sggu.endswith("구") else "전남"
     if text in DO_MAP:
         return DO_MAP[text]
     # 이미 축약형("서울", "경기" 등)으로 오는 경우 그대로 사용
@@ -124,6 +128,7 @@ def main():
         dong = extract_dong(addr) or "기타"
         lat = pick_float(d, FIELD_MAP["lat"])
         lng = pick_float(d, FIELD_MAP["lng"])
+        place_detail = pick(d, FIELD_MAP["placeDetail"])
 
         items.append({
             "placeName": place_name,
@@ -131,6 +136,8 @@ def main():
             "sigungu": sigungu,
             "dong": dong,
             "addr": addr,
+            "placeDetail": place_detail,
+            "facilityType": pick(d, FIELD_MAP["facilityType"]),
             "provider": pick(d, FIELD_MAP["provider"]),
             "ssid": pick(d, FIELD_MAP["ssid"]),
             "lat": lat,

@@ -83,10 +83,11 @@ def probe():
 
 def fetch_all():
     key = load_key()
-    num_of_rows = 1000
+    num_of_rows = 1000  # API가 요청과 무관하게 페이지당 최대 100건만 주는 것으로 확인됨(2026-09-04) — 그래도 요청은 1000으로 유지
     page = 1
     total_items = []
     total_count = None
+    seen_no_progress = 0
 
     while True:
         data = call(key, page, num_of_rows)
@@ -98,10 +99,13 @@ def fetch_all():
             break
         total_items.extend(items)
         print(f"page {page}: {len(items)}건 (누적 {len(total_items)}/{total_count})")
-        if len(items) < num_of_rows:
+        if total_count and len(total_items) >= total_count:
             break
         page += 1
-        time.sleep(0.2)
+        time.sleep(0.15)
+        if page > 2000:  # 안전장치(총 94,164건 기준 페이지당 100건이면 약 942페이지 예상)
+            print("경고: 페이지 상한 도달, 중단")
+            break
 
     return total_items
 

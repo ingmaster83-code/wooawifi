@@ -12,3 +12,4 @@ __pycache__/
 
 # 원본 다운로드(재생성 가능, 용량 큼)
 _rawdata/wifi_raw.json
+fetch_log.txt

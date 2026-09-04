@@ -43,9 +43,12 @@ layout: default
       <div class="camp-card-img-placeholder">📶</div>
       <div class="camp-card-body">
         <div class="camp-card-name">{{ w.placeName }}</div>
-        <div class="camp-card-loc">📍 {{ w.addr }}</div>
+        <div class="camp-card-loc">📍 {{ w.addr }}{% if w.placeDetail and w.placeDetail != "" %} ({{ w.placeDetail }}){% endif %}</div>
         <span class="wifi-distance" style="display:none;"></span>
-        {% if w.provider and w.provider != "" %}<div class="camp-card-tags"><span class="tag tag-type">{{ w.provider }}</span></div>{% endif %}
+        <div class="camp-card-tags">
+          {% if w.facilityType and w.facilityType != "" %}<span class="tag tag-type">{{ w.facilityType }}</span>{% endif %}
+          {% if w.provider and w.provider != "" %}<span class="tag tag-type">{{ w.provider }}</span>{% endif %}
+        </div>
         {% if w.ssid and w.ssid != "" %}<div class="camp-card-loc">📡 SSID: {{ w.ssid }}</div>{% endif %}
       </div>
     </div>
