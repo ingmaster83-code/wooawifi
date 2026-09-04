@@ -1,0 +1,40 @@
+title: 우아와이파이 - 전국 무료 와이파이 찾기
+description: >-
+  전국 69,000여 곳의 무료 공공와이파이 위치를 지역별로 검색하세요.
+  내 주변 가까운 순으로 정렬해서 바로 확인할 수 있습니다.
+url: "https://wooawifi.wooahouse.com"
+baseurl: ""
+lang: ko
+timezone: Asia/Seoul
+author: WooaHouse
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+
+plugins:
+  - jekyll-sitemap
+  - jekyll-seo-tag
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - scripts/
+  - "*.py"
+  - "*.log"
+  - "*.txt"
+  - README.md
+  - .gitignore
+  - vendor/
+  - _rawdata/
+  - data/
+  - .env
+
+# 설계 메모: 전국무료와이파이표준데이터(publicDataPk=15013116) 69,230건.
+# wooapay(181,710건, 시도→시군구→동/읍/면 3단계, 동 페이지 목록형+클라이언트검색)와
+# 동일한 Option-B 패턴을 그대로 채택. wooapay와 다른 점: 이 데이터는 위경도가 원본에
+# 포함돼 있어서(wooapay는 주소만 있고 좌표 없음) 동 페이지에서 "내 주변 가까운 순" 정렬
+# 기능(Haversine, 클라이언트 JS)이 가능함 — 이번 사이트의 핵심 차별점.
+# API: apis.data.go.kr/1741000/free_wifi_info/info (자동승인, DATA_GO_KR_API_KEY 재사용)
+# 2026-09-04.

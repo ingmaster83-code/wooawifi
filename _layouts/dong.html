@@ -1,0 +1,141 @@
+---
+layout: default
+---
+
+<div class="page-with-sidebar">
+<div class="region-page">
+
+  <nav class="breadcrumb" aria-label="위치">
+    <a href="/">홈</a>
+    <span>›</span>
+    <a href="/region/{{ page.doShort | uri_escape }}/">{{ page.doShort }}</a>
+    <span>›</span>
+    <a href="/region/{{ page.doShort | uri_escape }}/{{ page.sigungu | uri_escape }}/">{{ page.sigungu }}</a>
+    <span>›</span>
+    <span>{% if page.dong == "기타" %}기타 지역{% else %}{{ page.dong }}{% endif %}</span>
+  </nav>
+
+  <div class="region-page-header">
+    <h1>📶 {{ page.doShort }} {{ page.sigungu }} {% if page.dong == "기타" %}기타 지역{% else %}{{ page.dong }}{% endif %} 무료 와이파이</h1>
+    <p>총 {{ page.totalCount }}곳</p>
+  </div>
+
+  <!-- 광고 -->
+  <div class="ad-slot">
+    {% include ad.html %}
+  </div>
+
+  <div class="wifi-toolbar">
+    <input type="text" id="sgguFilter" class="search-input" style="border:1px solid #E5E7EB;" placeholder="장소명 또는 제공사로 이 지역 안에서 다시 찾기...">
+    <button type="button" id="nearMeBtn" class="near-me-btn">📍 내 주변 가까운 순으로 보기</button>
+  </div>
+  <p id="nearMeStatus" class="near-me-status" style="display:none;"></p>
+
+  {% if page.truncated %}
+  <div style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:10px;padding:14px 18px;margin-bottom:20px;font-size:.87rem;color:#3730A3;">
+    지점이 많아 상위 {{ page.items.size }}곳만 표시합니다. 원하는 곳을 못 찾으셨나요? <a href="/search/?q={{ page.sigungu | uri_escape }}" style="color:#4F46E5;font-weight:700;">검색으로 찾아보기 →</a>
+  </div>
+  {% endif %}
+
+  <div class="camp-grid" id="itemGrid">
+    {% for w in page.items %}
+    <div class="camp-card" data-name="{{ w.placeName | escape }}" data-provider="{{ w.provider | escape }}" data-lat="{{ w.lat }}" data-lng="{{ w.lng }}">
+      <div class="camp-card-img-placeholder">📶</div>
+      <div class="camp-card-body">
+        <div class="camp-card-name">{{ w.placeName }}</div>
+        <div class="camp-card-loc">📍 {{ w.addr }}</div>
+        <span class="wifi-distance" style="display:none;"></span>
+        {% if w.provider and w.provider != "" %}<div class="camp-card-tags"><span class="tag tag-type">{{ w.provider }}</span></div>{% endif %}
+        {% if w.ssid and w.ssid != "" %}<div class="camp-card-loc">📡 SSID: {{ w.ssid }}</div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p id="noResult" style="display:none;color:#6B7280;text-align:center;padding:20px;">검색 결과가 없습니다.</p>
+
+  <div style="margin-top:40px;background:#F9FAFB;border-radius:14px;padding:24px 28px;">
+    <h2 style="font-size:1.05rem;font-weight:700;margin-bottom:12px;">무료 와이파이란?</h2>
+    <p style="color:#374151;line-height:1.8;font-size:.9375rem;">
+      지방자치단체 등이 설치한 고정형 공공와이파이 중계기로, SSID에 접속하면 별도 요금 없이 인터넷을 이용할 수 있습니다.
+      제공사·설치 위치는 지자체마다 다르므로 실제 접속 전 목록의 SSID를 확인하세요.
+    </p>
+  </div>
+
+</div>
+<aside class="tool-sidebar"></aside>
+</div>
+
+<script>
+document.getElementById('sgguFilter').addEventListener('input', function (e) {
+  var q = e.target.value.trim().toLowerCase();
+  var cards = document.querySelectorAll('#itemGrid .camp-card');
+  var visible = 0;
+  cards.forEach(function (c) {
+    var name = (c.dataset.name || '').toLowerCase();
+    var provider = (c.dataset.provider || '').toLowerCase();
+    var match = !q || name.includes(q) || provider.includes(q);
+    c.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+  document.getElementById('noResult').style.display = visible === 0 ? '' : 'none';
+});
+
+// ── 내 주변 가까운 순 정렬 ──────────────────────────────────────
+// 위치는 브라우저 안에서만 사용되고 서버로 전송되지 않음(개인정보처리방침 참고).
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  var R = 6371000;
+  var toRad = function (d) { return (d * Math.PI) / 180; };
+  var dLat = toRad(lat2 - lat1);
+  var dLng = toRad(lng2 - lng1);
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+function formatDistance(m) {
+  if (m < 1000) return Math.round(m) + 'm';
+  return (m / 1000).toFixed(1) + 'km';
+}
+
+document.getElementById('nearMeBtn').addEventListener('click', function () {
+  var statusEl = document.getElementById('nearMeStatus');
+  if (!navigator.geolocation) {
+    statusEl.style.display = '';
+    statusEl.textContent = '이 브라우저는 위치 기능을 지원하지 않습니다.';
+    return;
+  }
+  statusEl.style.display = '';
+  statusEl.textContent = '내 위치를 확인하는 중...';
+
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    var myLat = pos.coords.latitude;
+    var myLng = pos.coords.longitude;
+    var grid = document.getElementById('itemGrid');
+    var cards = Array.prototype.slice.call(grid.querySelectorAll('.camp-card'));
+
+    var withDist = [];
+    var withoutCoord = [];
+    cards.forEach(function (c) {
+      var lat = parseFloat(c.dataset.lat);
+      var lng = parseFloat(c.dataset.lng);
+      if (isFinite(lat) && isFinite(lng) && lat !== 0 && lng !== 0) {
+        var dist = haversineMeters(myLat, myLng, lat, lng);
+        var badge = c.querySelector('.wifi-distance');
+        if (badge) { badge.textContent = '📏 ' + formatDistance(dist); badge.style.display = ''; }
+        withDist.push({ el: c, dist: dist });
+      } else {
+        withoutCoord.push(c);
+      }
+    });
+    withDist.sort(function (a, b) { return a.dist - b.dist; });
+    withDist.forEach(function (o) { grid.appendChild(o.el); });
+    withoutCoord.forEach(function (c) { grid.appendChild(c); });
+
+    statusEl.textContent = '✅ 가까운 순으로 정렬했어요 (총 ' + withDist.length + '곳 거리 계산됨)';
+  }, function (err) {
+    statusEl.textContent = '위치 정보를 가져오지 못했어요. 브라우저 위치 권한을 확인해주세요.';
+  }, { enableHighAccuracy: true, timeout: 10000 });
+});
+</script>

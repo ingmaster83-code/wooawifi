@@ -1,0 +1,195 @@
+---
+layout: default
+title: 전국 무료 와이파이 찾기
+description: 전국 69,000여 곳의 무료 공공와이파이 위치를 지역별로, 또는 내 주변 가까운 순으로 검색하세요.
+---
+
+<!-- 히어로 & 검색 -->
+<div class="hero">
+  <h1>📶 우리 동네 무료 와이파이</h1>
+  <p>장소 이름 또는 지역으로 검색하세요</p>
+  <div class="search-wrap">
+    <input type="text" id="searchInput" class="search-input"
+           placeholder="예) 시청, 도서관, 강남..."
+           autocomplete="off" aria-label="무료 와이파이 검색">
+    <button class="search-btn" onclick="doSearch()">🔍 검색</button>
+  </div>
+  <button type="button" id="homeNearMeBtn" class="near-me-btn" style="margin-top:14px;">📍 내 주변 가까운 와이파이 찾기</button>
+</div>
+
+<div class="page-with-sidebar">
+<div>
+<!-- 내 주변 결과 -->
+<div id="near-me-results"></div>
+
+<!-- 검색 결과 -->
+<div id="search-results"></div>
+
+<!-- 광고 -->
+<div class="top-ad-bar">
+  {% include ad.html %}
+</div>
+
+<!-- 소개 -->
+<div class="section" style="padding-bottom:0;">
+  <div style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:14px;padding:20px 24px;">
+    <p style="color:#3730A3;line-height:1.8;font-size:.92rem;">
+      💡 전국 <strong>69,000여</strong> 곳의 무료 공공와이파이 위치를 한 번에 확인하세요.
+      지자체가 설치한 고정형 중계기 정보로, SSID만 접속하면 별도 요금 없이 인터넷을 쓸 수 있습니다.
+    </p>
+  </div>
+</div>
+
+<div class="section" style="padding-top:0;">
+  <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:16px 20px;">
+    <p style="color:#92400E;font-size:.85rem;line-height:1.7;">
+      ⚠️ "내 주변 찾기"는 브라우저 위치 권한이 필요하며, 위치는 기기 안에서만 거리 계산에 쓰이고 서버로 전송되지 않습니다.
+    </p>
+  </div>
+</div>
+
+<!-- 지역별 찾기 -->
+<div class="section">
+  <h2 class="section-title">📍 지역별 와이파이 찾기</h2>
+  <div class="region-grid">
+    <a href="/region/서울/" class="region-btn"><span class="region-icon">🏙️</span>서울</a>
+    <a href="/region/경기/" class="region-btn"><span class="region-icon">🌆</span>경기</a>
+    <a href="/region/인천/" class="region-btn"><span class="region-icon">⚓</span>인천</a>
+    <a href="/region/부산/" class="region-btn"><span class="region-icon">🌅</span>부산</a>
+    <a href="/region/대구/" class="region-btn"><span class="region-icon">🍎</span>대구</a>
+    <a href="/region/광주/" class="region-btn"><span class="region-icon">🌻</span>광주</a>
+    <a href="/region/대전/" class="region-btn"><span class="region-icon">🎡</span>대전</a>
+    <a href="/region/울산/" class="region-btn"><span class="region-icon">🏭</span>울산</a>
+    <a href="/region/세종/" class="region-btn"><span class="region-icon">🏛️</span>세종</a>
+    <a href="/region/강원/" class="region-btn"><span class="region-icon">🏔️</span>강원</a>
+    <a href="/region/충북/" class="region-btn"><span class="region-icon">📖</span>충북</a>
+    <a href="/region/충남/" class="region-btn"><span class="region-icon">🌊</span>충남</a>
+    <a href="/region/전북/" class="region-btn"><span class="region-icon">🌾</span>전북</a>
+    <a href="/region/전남/" class="region-btn"><span class="region-icon">🐚</span>전남</a>
+    <a href="/region/경북/" class="region-btn"><span class="region-icon">🍑</span>경북</a>
+    <a href="/region/경남/" class="region-btn"><span class="region-icon">🎋</span>경남</a>
+    <a href="/region/제주/" class="region-btn"><span class="region-icon">🍊</span>제주</a>
+  </div>
+</div>
+
+</div>
+<aside class="tool-sidebar"></aside>
+</div>
+
+<!-- Fuse.js 검색 + 내 주변 찾기 (필요할 때만 지연 로딩) -->
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
+<script>
+let wifiIndex = null;
+let fuse = null;
+
+async function loadIndex() {
+  if (wifiIndex) return wifiIndex;
+  const resp = await fetch('/search_index.json');
+  wifiIndex = await resp.json();
+  return wifiIndex;
+}
+
+function regionPath(f) {
+  const dg = f.dg === '기타' ? '기타' : f.dg;
+  return '/region/' + encodeURIComponent(f.do) + '/' + encodeURIComponent(f.sg) + '/' + encodeURIComponent(dg) + '/';
+}
+
+function doSearch() {
+  const q = document.getElementById('searchInput').value.trim();
+  document.getElementById('near-me-results').innerHTML = '';
+  if (!q) { document.getElementById('search-results').innerHTML = ''; return; }
+  const el = document.getElementById('search-results');
+  el.innerHTML = '<p style="text-align:center;padding:20px;color:#6B7280;">검색 중...</p>';
+  loadIndex().then(function (idx) {
+    if (!fuse) fuse = new Fuse(idx, { keys: ['n', 'do', 'sg'], threshold: 0.3, minMatchCharLength: 1 });
+    const results = fuse.search(q).slice(0, 30);
+    if (results.length === 0) {
+      el.innerHTML = '<p style="text-align:center;padding:20px;color:#6B7280;">검색 결과가 없습니다.</p>';
+      return;
+    }
+    el.innerHTML = '<div style="max-width:960px;margin:0 auto;padding:0 20px;">' +
+      '<p style="padding:8px 0;font-size:.9rem;color:#6B7280;">"' + q + '" 검색 결과 ' + results.length + '개</p>' +
+      results.map(function (r) { return searchResultItem(r.item); }).join('') + '</div>';
+    el.scrollIntoView({ behavior: 'smooth' });
+  });
+}
+
+function searchResultItem(f) {
+  const dongLabel = f.dg === '기타' ? '기타 지역' : f.dg;
+  return '<div class="search-result-item"><a href="' + regionPath(f) + '">' +
+    '<div class="search-result-thumb" style="background:#E0E7FF;display:flex;align-items:center;justify-content:center;font-size:1.5rem;border-radius:6px;">📶</div>' +
+    '<div><div class="search-result-name">' + f.n + '</div>' +
+    '<div class="search-result-loc">📍 ' + (f.do || '') + ' ' + (f.sg || '') + ' ' + (dongLabel || '') + ' (목록에서 찾아보세요)</div></div></a></div>';
+}
+
+document.getElementById('searchInput').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') doSearch();
+});
+
+const urlQ = new URLSearchParams(location.search).get('q');
+if (urlQ) {
+  document.getElementById('searchInput').value = urlQ;
+  doSearch();
+}
+
+// ── 내 주변 가까운 와이파이 (전국 대상, 위치는 기기 안에서만 사용) ──────────────
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = function (d) { return (d * Math.PI) / 180; };
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function formatDistance(m) {
+  if (m < 1000) return Math.round(m) + 'm';
+  return (m / 1000).toFixed(1) + 'km';
+}
+
+document.getElementById('homeNearMeBtn').addEventListener('click', function () {
+  document.getElementById('search-results').innerHTML = '';
+  const el = document.getElementById('near-me-results');
+  el.innerHTML = '<p style="text-align:center;padding:20px;color:#6B7280;">내 위치를 확인하는 중...</p>';
+  el.scrollIntoView({ behavior: 'smooth' });
+
+  if (!navigator.geolocation) {
+    el.innerHTML = '<p style="text-align:center;padding:20px;color:#6B7280;">이 브라우저는 위치 기능을 지원하지 않습니다.</p>';
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    const myLat = pos.coords.latitude;
+    const myLng = pos.coords.longitude;
+    el.innerHTML = '<p style="text-align:center;padding:20px;color:#6B7280;">전국 데이터에서 가장 가까운 와이파이를 찾는 중...</p>';
+    loadIndex().then(function (idx) {
+      const withDist = [];
+      for (let i = 0; i < idx.length; i++) {
+        const f = idx[i];
+        if (typeof f.lat === 'number' && typeof f.lng === 'number' && f.lat && f.lng) {
+          withDist.push({ item: f, dist: haversineMeters(myLat, myLng, f.lat, f.lng) });
+        }
+      }
+      withDist.sort(function (a, b) { return a.dist - b.dist; });
+      const top = withDist.slice(0, 20);
+      if (top.length === 0) {
+        el.innerHTML = '<p style="text-align:center;padding:20px;color:#6B7280;">주변에서 좌표가 있는 와이파이를 찾지 못했어요.</p>';
+        return;
+      }
+      el.innerHTML = '<div style="max-width:960px;margin:0 auto;padding:0 20px;">' +
+        '<p style="padding:8px 0;font-size:.9rem;color:#6B7280;">내 위치에서 가까운 순 ' + top.length + '곳</p>' +
+        top.map(function (o) { return nearMeItem(o.item, o.dist); }).join('') + '</div>';
+    });
+  }, function () {
+    el.innerHTML = '<p style="text-align:center;padding:20px;color:#6B7280;">위치 정보를 가져오지 못했어요. 브라우저 위치 권한을 확인해주세요.</p>';
+  }, { enableHighAccuracy: true, timeout: 10000 });
+});
+
+function nearMeItem(f, dist) {
+  const dongLabel = f.dg === '기타' ? '기타 지역' : f.dg;
+  return '<div class="search-result-item"><a href="' + regionPath(f) + '">' +
+    '<div class="search-result-thumb" style="background:#DCFCE7;display:flex;align-items:center;justify-content:center;font-size:1.5rem;border-radius:6px;">📶</div>' +
+    '<div><div class="search-result-name">' + f.n + ' <span class="search-result-tag">📏 ' + formatDistance(dist) + '</span></div>' +
+    '<div class="search-result-loc">📍 ' + (f.do || '') + ' ' + (f.sg || '') + ' ' + (dongLabel || '') + '</div></div></a></div>';
+}
+</script>
